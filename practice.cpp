@@ -9,9 +9,11 @@
 
 // g++ -std=c++20 -Wall -Wextra -fsanitize=address,undefined practice.cpp -o run
 
+
+//MyVector================================>
 template<typename T>
 class MyVector{
-     T* data_ = nullptr;
+    T* data_ = nullptr;
     size_t size_ = 0;
     size_t capacity_ = 0;
 
@@ -57,13 +59,57 @@ public:
     ~MyVector(){
 
         for(int i = 0 ; i<size_ ; i++) data_[i].~T();
-
         ::operator delete(data_);
     }
     
     T& operator[](std::size_t i){return data_[i];}
     
 };
+
+//MyUniqueptr===================================================================>
+
+template<typename T>
+class My_default_deleter{
+public:
+    void operator()(T* ptr){
+        delete ptr;
+    }
+};
+
+template<typename T, typename Deleter = My_default_deleter<T>>
+class My_Unique_ptr{
+public:
+    T* obj = nullptr;
+    Deleter deleter;
+
+    My_Unique_ptr(const My_Unique_ptr& ) = delete;
+    My_Unique_ptr& operator=(const My_Unique_ptr&) = delete;
+
+    My_Unique_ptr(T* rawptr){
+        this->obj = rawptr;
+    }
+
+    My_Unique_ptr(My_Unique_ptr<T>&& old_uptr){
+        this->obj = old_uptr.obj;
+        old_uptr.obj = nullptr;
+        std::cout<<"Deleting old ptr and moved to new unique_ptr"<<std::endl;
+    }
+
+    ~My_Unique_ptr(){
+        if(obj != nullptr){
+            deleter(obj);
+        }
+    }
+    
+};
+
+
+template<typename T, typename Deleter = My_default_deleter<T>>
+My_Unique_ptr<T, Deleter> My_make_unique(T& obj){
+
+}
+
+
 
 struct Noisy {
     int id;
@@ -74,10 +120,20 @@ struct Noisy {
 
 
 int main() {
-    MyVector<Noisy> vecn;
-    vecn.push_back(Noisy(10));
-    std::cout<<"===================================="<<std::endl;
-    vecn.push_back(Noisy(20));
-    vecn.pop_back();
+    // MyVector<Noisy> vecn;
+    
+    // vecn.push_back(Noisy(10));
+    // std::cout<<"==============================================>"<<std::endl;
+    // vecn.push_back(Noisy(20));
+    // vecn.pop_back();
+    // std::unique_ptr<int> ptr = std::make_unique<int>(10);
 
+   
+    
+    My_Unique_ptr<int> uptr(new int(10));
+
+    My_Unique_ptr<int> new_un_ptr(std::move(uptr));
+
+    std::cout<<"this is from new_un_ptr loc = "<<new_un_ptr.obj<<"containing = "<<*new_un_ptr.obj<<std::endl;
+    // std::cout<<"old unique_ptr loc = "<<uptr.obj<<"old ptr data = "<<*uptr.obj<<std::endl; // unexpected behaviour expected :)
 }
