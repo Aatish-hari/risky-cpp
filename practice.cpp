@@ -85,16 +85,28 @@ public:
     My_Unique_ptr(const My_Unique_ptr& ) = delete;
     My_Unique_ptr& operator=(const My_Unique_ptr&) = delete;
 
-    My_Unique_ptr(T* rawptr){
+    explicit My_Unique_ptr (T* rawptr){
         this->obj = rawptr;
     }
 
-    My_Unique_ptr(My_Unique_ptr<T>&& old_uptr){
+    explicit My_Unique_ptr(My_Unique_ptr&& old_uptr) noexcept{
         this->obj = old_uptr.obj;
         old_uptr.obj = nullptr;
         std::cout<<"Deleting old ptr and moved to new unique_ptr"<<std::endl;
     }
 
+    My_Unique_ptr& operator=(My_Unique_ptr&& old_ptr) noexcept{
+        if(this != &old_ptr){         //self moving check
+
+        if(obj != nullptr){
+            deleter(obj);        //removed currently owned item
+        }
+        obj = old_ptr.obj;
+        old_ptr.obj = nullptr;
+    }
+        return *this;
+    }
+    
     ~My_Unique_ptr(){
         if(obj != nullptr){
             deleter(obj);
@@ -104,36 +116,37 @@ public:
 };
 
 
-template<typename T, typename Deleter = My_default_deleter<T>>
-My_Unique_ptr<T, Deleter> My_make_unique(T& obj){
-
+template<typename T, typename ...Args>
+My_Unique_ptr<T> My_make_unique(Args&&... args){
+    return My_Unique_ptr<T>(new T(std::forward<Args>(args)...));
 }
 
 
 
 struct Noisy {
     int id;
-    Noisy(int i) : id(i) { std::cout << "make " << id << '\n'; }
-    Noisy(const Noisy& o) : id(o.id) { std::cout << "copy " << id << '\n'; }
-    ~Noisy() { std::cout << "destroy " << id << '\n'; }
+    std::string st;
+    Noisy(int i, std::string str) : id(i) , st(str){ std::cout << "make " << id << " string "<< str <<'\n'; }
+    Noisy(const Noisy& o) : id(o.id), st(o.st) { std::cout << "copy " << id << " string "<< st << '\n'; }
+    ~Noisy() { std::cout << "destroy " << id << "string "<< st << '\n'; }
 };
 
 
 int main() {
-    // MyVector<Noisy> vecn;
-    
-    // vecn.push_back(Noisy(10));
-    // std::cout<<"==============================================>"<<std::endl;
-    // vecn.push_back(Noisy(20));
-    // vecn.pop_back();
-    // std::unique_ptr<int> ptr = std::make_unique<int>(10);
 
-   
-    
-    My_Unique_ptr<int> uptr(new int(10));
-
+    My_Unique_ptr<int> uptr(new int(10)); // this is not safe when multiple arguments
     My_Unique_ptr<int> new_un_ptr(std::move(uptr));
 
-    std::cout<<"this is from new_un_ptr loc = "<<new_un_ptr.obj<<"containing = "<<*new_un_ptr.obj<<std::endl;
-    // std::cout<<"old unique_ptr loc = "<<uptr.obj<<"old ptr data = "<<*uptr.obj<<std::endl; // unexpected behaviour expected :)
+    My_Unique_ptr<int> x(new int(20));
+
+    x = std::move(new_un_ptr);
+
+    std::cout<<" x= "<<*x.obj;
+    
+
+    // My_Unique_ptr<Noisy> strc = My_make_unique<Noisy>(20, "Hello!!");
+    // My_Unique_ptr<int[]> arr_ptr = My_make_unique<int[]>(new int[10]{});
+    // for(int i = 0; i <10 ; i++){
+    //     std::cout<<arr_ptr[i]<<std::endl;
+    // }
 }
