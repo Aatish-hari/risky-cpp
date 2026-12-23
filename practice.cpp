@@ -6,7 +6,7 @@
 #include <charconv>
 #include <optional>
 #include <algorithm>
-
+#include<omp.h>
 // g++ -std=c++20 -Wall -Wextra -fsanitize=address,undefined practice.cpp -o run
 
 
@@ -26,18 +26,8 @@ public:
 
     void grow(){
         std::size_t new_cap = (capacity_ == 0) ? 1 : capacity_ * 2;  //Amortized O(1)
-
-        T* new_data = static_cast<T*>(::operator new(new_cap * sizeof(T)));    //global memory allocator, 
-
-        for(std::size_t i = 0; i<size_ ; i++){
-            new(new_data + i) T(data_[i]);
-            data_[i].~T();
-        }
-        ::operator delete(data_);
-
-        data_ = new_data;
-        capacity_ = new_cap;
-        std::cout<<"memory grown!!"<<std::endl;
+        reserve(new_cap);
+        std::cout<<"memory grown"<<std::endl;
     }
 
     void push_back(const T& elem){
@@ -54,6 +44,33 @@ public:
         --size_;
         data_[size_].~T();
         std::cout<<"poped"<<std::endl;
+    }
+
+    int capacity(){
+        return capacity_;
+    }
+
+    template<typename ...Args>
+    void emplace_back(Args&&... args){              //forwarding reference..
+        if(capacity_ <= size_) grow();
+
+        new (data_ + size_) T(std::forward<Args>(args)...);
+        size_++;
+        return;
+    }
+
+    void reserve(const size_t& new_cap){
+        if(new_cap <= capacity_) return;
+         T* new_data = static_cast<T*>(::operator new(new_cap * sizeof(T)));    //global memory allocator, 
+
+        for(std::size_t i = 0; i<size_ ; i++){
+            new(new_data + i) T(std::move(data_[i]));
+            data_[i].~T();
+        }
+        ::operator delete(data_);
+
+        data_ = new_data;
+        capacity_ = new_cap;
     }
 
     ~MyVector(){
@@ -128,22 +145,20 @@ struct Noisy {
     std::string st;
     Noisy(int i, std::string str) : id(i) , st(str){ std::cout << "make " << id << " string "<< str <<'\n'; }
     Noisy(const Noisy& o) : id(o.id), st(o.st) { std::cout << "copy " << id << " string "<< st << '\n'; }
-    ~Noisy() { std::cout << "destroy " << id << "string "<< st << '\n'; }
+    // ~Noisy() { std::cout << "destroy " << id << "string "<< st << '\n'; }
 };
 
 
 int main() {
 
-    My_Unique_ptr<int> uptr(new int(10)); // this is not safe when multiple arguments
-    My_Unique_ptr<int> new_un_ptr(std::move(uptr));
-
-    My_Unique_ptr<int> x(new int(20));
-
-    x = std::move(new_un_ptr);
-
-    std::cout<<" x= "<<*x.obj;
+   MyVector<Noisy> vec;
+    Noisy obj(1, "hello"); 
     
-
+   vec.push_back(obj);
+  
+   std::cout<<vec[0].id<< vec.capacity() <<std::endl;
+   vec.emplace_back(2, "world");                             //copy contructor for obj used in place of move when grown the memory
+    std::cout<<vec[1].id<<vec[1].st<< vec.capacity() <<std::endl;
     // My_Unique_ptr<Noisy> strc = My_make_unique<Noisy>(20, "Hello!!");
     // My_Unique_ptr<int[]> arr_ptr = My_make_unique<int[]>(new int[10]{});
     // for(int i = 0; i <10 ; i++){
